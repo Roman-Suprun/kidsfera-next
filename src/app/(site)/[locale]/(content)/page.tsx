@@ -225,7 +225,7 @@ export default async function HomePage({ params }: PageProps) {
     }
   }
 
-  const galleryProjects = projects.slice(0, 4);
+  const galleryProjects = projects.slice(0, 5);
   return (
     <>
       <section className="page-offset grid min-h-[100svh] items-center md:grid-cols-2">
