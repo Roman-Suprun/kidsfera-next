@@ -128,7 +128,7 @@ export function SiteFooter({ locale, settings }: Props) {
           </div>
 
           {footerLinkGroups.length ? (
-            <div className="grid grid-cols-2 gap-8 text-sm md:grid-cols-3">
+            <div className="flex min-w-0 max-w-full flex-wrap gap-8 text-sm wrap-anywhere">
               {footerLinkGroups.map((group) => (
                 <div key={group.title}>
                   <p className="mb-3 text-xs uppercase tracking-widest text-white/30">
