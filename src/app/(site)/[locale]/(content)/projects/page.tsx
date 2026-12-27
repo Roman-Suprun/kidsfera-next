@@ -4,57 +4,53 @@ import type { Metadata } from "next";
 import { ProjectsBrowser } from "@/components/projects-browser";
 import { StrapiImage } from "@/components/strapi-image";
 import { getEnabledLocaleStaticParams } from "@/lib/locale-routing";
-import { buildMetadata } from "@/lib/metadata";
-import { isLocale, type Locale, withLocale } from "@/lib/i18n";
-import { getBaseSiteUrl, getProjects, getProjectsPage } from "@/lib/strapi";
+import { isLocale, withLocale } from "@/lib/i18n";
+import { paginatedMetadata, readSectionParams, type ListingSearchParams } from "@/lib/pagination";
+import { getProjectCategories, getProjectsPage, getProjectPage } from "@/lib/strapi";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<ListingSearchParams>;
 };
 
 export async function generateStaticParams() {
   return getEnabledLocaleStaticParams();
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+async function loadProjects({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  if (!isLocale(locale)) notFound();
 
-  if (!isLocale(locale)) {
-    return {};
-  }
+  const { pageNumber, slug, path } = readSectionParams(withLocale(locale, "/projects"), await searchParams);
+  const [page, categories, { projects, pagination }] = await Promise.all([
+    getProjectsPage(locale),
+    getProjectCategories(locale),
+    getProjectPage(locale, pageNumber, slug),
+  ]);
+  if (!page || !projects.length) notFound();
+  if (slug && !categories.some((category) => category.slug === slug)) notFound();
 
-  const [page, projects] = await Promise.all([getProjectsPage(locale), getProjects(locale)]);
+  return { locale, path, page, categories, projects, pagination, activeSlug: slug };
+}
 
-  if (!page) {
-    return {};
-  }
-
-  return buildMetadata(page.seo, {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const { locale, path, page, projects, pagination, activeSlug } = await loadProjects(props);
+  return paginatedMetadata({
+    section: "projects",
+    locale,
+    path,
+    pagination,
+    filtered: Boolean(activeSlug),
+    seo: page.seo,
     title: page.title,
     description: page.subtitle,
-    baseUrl: getBaseSiteUrl(),
-    canonicalPath: withLocale(locale, "/projects"),
     imageUrl: projects[0]?.imageUrl?.url,
   });
 }
 
-export default async function ProjectsPage({ params }: PageProps) {
-  const { locale } = await params;
-
-  if (!isLocale(locale)) {
-    notFound();
-  }
-
-  const typedLocale = locale as Locale;
-  const [projects, page] = await Promise.all([
-    getProjects(typedLocale),
-    getProjectsPage(typedLocale),
-  ]);
-
-  if (!projects.length || !page) {
-    notFound();
-  }
-
+export default async function ProjectsPage(props: PageProps) {
+  const listing = await loadProjects(props);
+  const { page, projects } = listing;
   const heroImage = projects.find((project) => project.imageUrl)?.imageUrl;
 
   return (
@@ -83,7 +79,7 @@ export default async function ProjectsPage({ params }: PageProps) {
         </div>
       </div>
 
-      <ProjectsBrowser locale={typedLocale} page={page} projects={projects} />
+      <ProjectsBrowser {...listing} />
     </section>
   );
 }

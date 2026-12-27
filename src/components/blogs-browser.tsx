@@ -1,15 +1,17 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
 
 import { ArrowRightIcon } from "@/components/icons";
+import { ListingFilters } from "@/components/listing-filters";
+import { Pagination } from "@/components/pagination";
 import { StrapiImage } from "@/components/strapi-image";
 import { type Locale, withLocale } from "@/lib/i18n";
-import type { BlogCategory, BlogPage, BlogPost } from "@/lib/strapi";
+import type { BlogCategory, BlogPage, BlogPost, PaginationInfo } from "@/lib/strapi";
 
 type Props = {
   locale: Locale;
+  pagination: PaginationInfo;
+  path: string;
+  activeSlug?: string;
   page: BlogPage;
   categories: BlogCategory[];
   posts: BlogPost[];
@@ -30,16 +32,10 @@ function formatBlogDate(locale: Locale, isoDate: string) {
   }).format(new Date(isoDate));
 }
 
-export function BlogsBrowser({ locale, page, categories, posts }: Props) {
-  const [activeCategorySlug, setActiveCategorySlug] = useState<string | null>(null);
-  const filteredPosts = activeCategorySlug
-    ? posts.filter((post) => post.category?.slug === activeCategorySlug)
-    : posts;
-  const featuredPost =
-    filteredPosts.find((post) => post.featured) ?? filteredPosts[0] ?? null;
-  const remainingPosts = featuredPost
-    ? filteredPosts.filter((post) => post.slug !== featuredPost.slug)
-    : [];
+export function BlogsBrowser({ locale, page, categories, posts, pagination, path, activeSlug }: Props) {
+  const featuredPost = pagination.page === 1 ? posts[0] : null;
+  const remainingPosts = featuredPost ? posts.slice(1) : posts;
+  const CardHeading = featuredPost ? "h3" : "h2";
   const featuredHasAuthor = featuredPost?.authorName.length ? true : false;
   const featuredHasAuthorRole = featuredPost?.authorRole.length ? true : false;
 
@@ -66,42 +62,13 @@ export function BlogsBrowser({ locale, page, categories, posts }: Props) {
       </div>
 
       <div className="mx-auto max-w-6xl px-6 py-14">
-        <div className="mb-12 flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveCategorySlug(null)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-              !activeCategorySlug
-                ? "bg-[var(--color-primary)] text-white"
-                : "bg-[var(--color-panel)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-panel-strong)]"
-            }`}
-          >
-            {page.allCategoriesLabel}
-          </button>
-
-          {categories.map((category) => (
-            <button
-              key={category.slug}
-              type="button"
-              onClick={() =>
-                setActiveCategorySlug((current) =>
-                  current === category.slug ? null : category.slug,
-                )
-              }
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                activeCategorySlug === category.slug
-                  ? "text-white"
-                  : "bg-[var(--color-panel)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-panel-strong)]"
-              }`}
-              style={
-                activeCategorySlug === category.slug
-                  ? { backgroundColor: category.color }
-                  : undefined
-              }
-            >
-              {category.name}
-            </button>
-          ))}
+        <div className="mb-12">
+          <ListingFilters
+            path={withLocale(locale, "/blogs")}
+            allLabel={page.allCategoriesLabel}
+            activeSlug={activeSlug}
+            categories={categories}
+          />
         </div>
 
         {featuredPost ? (
@@ -212,9 +179,9 @@ export function BlogsBrowser({ locale, page, categories, posts }: Props) {
                         {post.readTimeMinutes} {page.minutesShortLabel}
                       </span>
                     </div>
-                    <h3 className="font-display mb-3 text-sm font-bold leading-snug transition-colors group-hover:text-[var(--color-primary)]">
+                    <CardHeading className="font-display mb-3 text-sm font-bold leading-snug transition-colors group-hover:text-[var(--color-primary)]">
                       {post.title}
-                    </h3>
+                    </CardHeading>
                     <p className="line-clamp-3 flex-1 text-xs leading-relaxed text-[var(--color-muted-foreground)]">
                       {post.excerpt}
                     </p>
@@ -240,11 +207,12 @@ export function BlogsBrowser({ locale, page, categories, posts }: Props) {
           </div>
         ) : null}
 
-        {!filteredPosts.length ? (
+        {!posts.length ? (
           <div className="py-24 text-center text-[var(--color-muted-foreground)]">
             {page.emptyStateText}
           </div>
         ) : null}
+        <Pagination locale={locale} path={path} pagination={pagination} />
       </div>
     </section>
   );

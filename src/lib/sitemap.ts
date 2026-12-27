@@ -3,6 +3,7 @@ import { type Locale, withLocale } from "@/lib/i18n";
 import { getEnabledLocales, getPreferredLocale } from "@/lib/locale-routing";
 import {
   getBlogPosts,
+  getCategories,
   getProducts,
   getProjects,
 } from "@/lib/strapi";
@@ -119,13 +120,22 @@ function toSitemapEntries(
 }
 
 async function getDynamicEntriesForLocale(locale: Locale): Promise<SitemapEntrySeed[]> {
-  const [products, projects, blogPosts] = await Promise.all([
+  const [categories, products, projects, blogPosts] = await Promise.all([
+    getCategories(locale),
     getProducts(locale),
     getProjects(locale),
     getBlogPosts(locale),
   ]);
 
   return [
+    ...toSitemapEntries(
+      "category",
+      "/categories",
+      locale,
+      categories.filter((category) => !category.seo?.noIndex),
+      "weekly",
+      0.9,
+    ),
     ...toSitemapEntries("product", "/products", locale, products, "weekly", 0.7),
     ...toSitemapEntries("project", "/projects", locale, projects, "monthly", 0.7),
     ...toSitemapEntries("blog", "/blogs", locale, blogPosts, "monthly", 0.6),

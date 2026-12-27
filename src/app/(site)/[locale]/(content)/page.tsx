@@ -16,7 +16,7 @@ import {
 } from "@/components/icons";
 import { MailtoContactForm } from "@/components/mailto-contact-form";
 import { MailtoLink } from "@/components/mailto-link";
-import { defaultItemsLabelByLocale, isLocale, type Locale, withLocale } from "@/lib/i18n";
+import { formatItemCount, isLocale, type Locale, withLocale } from "@/lib/i18n";
 import { getEnabledLocaleStaticParams } from "@/lib/locale-routing";
 import { buildMetadata } from "@/lib/metadata";
 import {
@@ -45,6 +45,15 @@ const contactIcons = {
   email: MailIcon,
   address: MapPinIcon,
 } as const;
+
+const categoryZoom = "motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105";
+
+const showAllCategoriesLabel: Record<Locale, string> = {
+  uk: "Показати все",
+  ru: "Показать всё",
+  en: "Show all",
+  pl: "Pokaż wszystkie",
+};
 
 const testimonialCopy: Record<
   Locale,
@@ -212,9 +221,8 @@ export default async function HomePage({ params }: PageProps) {
     submitLabel: contactFormCopy[typedLocale].submit,
     note: contactFormCopy[typedLocale].note,
   };
-  const previewCategories = categories.slice(0, 6);
+  const previewCategories = categories.slice(0, 5);
   const productCountByCategory = new Map<string, number>();
-  const itemsLabel = catalogPage?.itemsLabel ?? defaultItemsLabelByLocale[typedLocale];
 
   for (const product of products) {
     for (const category of product.categories) {
@@ -345,14 +353,14 @@ export default async function HomePage({ params }: PageProps) {
           {previewCategories.map((category) => (
             <Link
               key={category.slug}
-              href={withLocale(typedLocale, `/catalog?category=${category.slug}`)}
+              href={withLocale(typedLocale, `/categories/${category.slug}`)}
               className="group relative overflow-hidden rounded-2xl text-left"
             >
               <div className="relative aspect-[4/3]">
                 {category.imageUrl ? (
                   <StrapiImage
                     alt={category.name}
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    className={`object-cover ${categoryZoom}`}
                     fill
                     image={category.imageUrl}
                     sizes="(min-width: 768px) 33vw, 50vw"
@@ -368,11 +376,26 @@ export default async function HomePage({ params }: PageProps) {
                   {category.name}
                 </p>
                 <p className="mt-0.5 text-xs text-white/50">
-                  {productCountByCategory.get(category.slug) ?? 0} {itemsLabel}
+                  {formatItemCount(typedLocale, productCountByCategory.get(category.slug) ?? 0, catalogPage?.itemsLabel)}
                 </p>
               </div>
             </Link>
           ))}
+          {categories.length > previewCategories.length && (
+            <Link
+              href={withLocale(typedLocale, "/categories")}
+              className="group grid aspect-[4/3] place-items-center rounded-2xl bg-[var(--color-accent)] px-2 text-center text-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-offset-4"
+            >
+              <span className={`flex flex-col items-center gap-2 sm:gap-4 ${categoryZoom}`}>
+                <span className="grid size-9 place-items-center rounded-full bg-[var(--color-surface-strong)] text-[var(--color-accent)] sm:size-14">
+                  <ArrowRightIcon className="size-5 sm:size-7" />
+                </span>
+                <span className="font-display text-xs font-bold sm:text-base lg:text-xl">
+                  {showAllCategoriesLabel[typedLocale]}
+                </span>
+              </span>
+            </Link>
+          )}
         </div>
       </section>
 

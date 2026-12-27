@@ -437,6 +437,7 @@ export type ProductPageLabels = {
 };
 
 export type Category = {
+  updatedAt?: string | null;
   id?: number;
   documentId?: string;
   name: string;
@@ -823,6 +824,7 @@ function setPopulate(query: URLSearchParams, key: string, value: string | boolea
 function sortCollection(query: URLSearchParams) {
   query.append("sort[0]", "sortOrder:asc");
   query.append("sort[1]", "name:asc");
+  query.append("sort[2]", "slug:asc");
   return query;
 }
 
@@ -835,35 +837,85 @@ function buildSiteSettingsQuery(targetLocale: Locale) {
   return query;
 }
 
-function buildProductsQuery(locale: Locale) {
-  const query = sortCollection(baseQuery(locale));
-  query.set("pagination[pageSize]", "100");
+export const ITEMS_PER_PAGE = 24;
+
+export type PaginationInfo = {
+  page: number;
+  pageSize: number;
+  pageCount: number;
+  total: number;
+};
+
+async function fetchCollectionPage<T>(
+  path: string,
+  filters: URLSearchParams,
+  page: number,
+  pageSize = ITEMS_PER_PAGE,
+  options?: StrapiFetchOptions,
+) {
+  const query = new URLSearchParams(filters);
+  query.set("pagination[page]", String(page));
+  query.set("pagination[pageSize]", String(pageSize));
+  query.set("pagination[withCount]", "true");
+  const payload = await strapiFetch<{ data: StrapiEntity[]; meta: { pagination: PaginationInfo } }>(
+    path, query, options,
+  );
+  return { items: normalizeCollection<T>(payload), pagination: payload.meta.pagination };
+}
+
+// The sitemap, static params and related content need every published entry.
+async function fetchCollection<T>(path: string, query: URLSearchParams, options?: StrapiFetchOptions) {
+  const batchSize = 100;
+  const { items, pagination } = await fetchCollectionPage<T>(path, query, 1, batchSize, options);
+  for (let page = 2; page <= pagination.pageCount; page++) {
+    const batch = await fetchCollectionPage<T>(path, query, page, batchSize, options);
+    items.push(...batch.items);
+  }
+  return items;
+}
+
+function categoryQuery(locale: Locale, slug?: string, relation = "category") {
+  const query = baseQuery(locale);
+  if (slug) query.set(`filters[${relation}][slug][$eq]`, slug);
+  return query;
+}
+
+function buildProductsQuery(locale: Locale, categorySlug?: string) {
+  const query = sortCollection(categoryQuery(locale, categorySlug));
   setPopulate(query, "populate[gallery][populate][0]", "image");
   setPopulate(query, "populate[seo][populate][0]", "ogImage");
   setPopulate(query, "populate[category][populate][0]", "image");
   return query;
 }
 
-function buildBlogPostsQuery(locale: Locale) {
-  const query = baseQuery(locale);
+function buildBlogPostsQuery(locale: Locale, categorySlug?: string, forListing = false) {
+  const query = categoryQuery(locale, categorySlug);
   setPopulate(query, "populate[coverImage]", true);
-  setPopulate(query, "populate[seo][populate][0]", "ogImage");
   setPopulate(query, "populate[category]", true);
-  setPopulate(query, "populate[bodySections][populate][0]", false);
-  query.append("sort[0]", "sortOrder:asc");
-  query.append("sort[1]", "publishDate:desc");
+  if (!forListing) {
+    setPopulate(query, "populate[seo][populate][0]", "ogImage");
+    setPopulate(query, "populate[bodySections][populate][0]", false);
+  }
+  const order = ["sortOrder:asc", "publishDate:desc", "slug:asc"];
+  if (forListing) order.unshift("featured:desc");
+  order.forEach((value, index) => query.set(`sort[${index}]`, value));
   return query;
 }
 
-function buildProjectsQuery(locale: Locale) {
-  const query = baseQuery(locale);
+function buildProjectsQuery(locale: Locale, categorySlug?: string, forListing = false) {
+  const query = categoryQuery(locale, categorySlug, "projectType");
   setPopulate(query, "populate[image]", true);
-  setPopulate(query, "populate[projectType][populate][0]", "image");
-  setPopulate(query, "populate[gallery][populate][0]", "image");
   setPopulate(query, "populate[testimonial][populate][0]", false);
-  setPopulate(query, "populate[usedProducts][populate][gallery][populate][0]", "image");
+  if (forListing) {
+    setPopulate(query, "populate[projectType]", true);
+  } else {
+    setPopulate(query, "populate[projectType][populate][0]", "image");
+    setPopulate(query, "populate[gallery][populate][0]", "image");
+    setPopulate(query, "populate[usedProducts][populate][gallery][populate][0]", "image");
+  }
   query.append("sort[0]", "sortOrder:asc");
   query.append("sort[1]", "title:asc");
+  query.append("sort[2]", "slug:asc");
   return query;
 }
 
@@ -1553,38 +1605,62 @@ export const getCategories = cache(async (locale: Locale) => {
   const query = sortCollection(baseQuery(locale));
   setPopulate(query, "populate[image]", true);
   setPopulate(query, "populate[seo][populate][0]", "ogImage");
+  const entries = await fetchCollection<RawCategory>("/api/categories", query);
+  return entries.map((entry) => mapCategory(entry)!);
+});
 
-  const payload = await strapiFetch<StrapiEnvelope<RawCategory[]>>(
-    "/api/categories",
-    query,
-  );
-
-  return normalizeCollection<RawCategory>(payload).map((entry) => mapCategory(entry)!);
+// Filter tabs must include types used on later pages, too.
+export const getProjectCategories = cache(async (locale: Locale) => {
+  const query = sortCollection(baseQuery(locale));
+  query.set("filters[projects][publishedAt][$notNull]", "true");
+  query.set("filters[projects][locale][$eq]", locale);
+  const entries = await fetchCollection<RawCategory>("/api/categories", query);
+  return entries.map((entry) => mapCategory(entry)!);
 });
 
 export const getBlogCategories = cache(async (locale: Locale) => {
-  const query = baseQuery(locale);
-  query.append("sort[0]", "sortOrder:asc");
-  query.append("sort[1]", "name:asc");
-
-  const payload = await strapiFetch<StrapiEnvelope<RawBlogCategory[]>>(
-    "/api/blog-categories",
-    query,
-  );
-
-  return normalizeCollection<RawBlogCategory>(payload)
-    .map((entry) => mapBlogCategory(entry))
-    .filter((entry): entry is BlogCategory => Boolean(entry));
+  const query = sortCollection(baseQuery(locale));
+  const entries = await fetchCollection<RawBlogCategory>("/api/blog-categories", query);
+  return entries.map((entry) => mapBlogCategory(entry)!);
 });
 
-async function fetchProducts(locale: Locale, options?: StrapiFetchOptions) {
-  const payload = await strapiFetch<StrapiEnvelope<RawProduct[]>>(
-    "/api/products",
-    buildProductsQuery(locale),
-    options,
-  );
+export const getProductPage = cache(async (locale: Locale, page: number, categorySlug?: string) => {
+  const query = buildProductsQuery(locale, categorySlug);
+  const { items, pagination } = await fetchCollectionPage<RawProduct>("/api/products", query, page);
+  return { products: items.map((item) => mapProduct(item)!), pagination };
+});
 
-  return normalizeCollection<RawProduct>(payload).map((entry) => mapProduct(entry)!);
+export const getBlogPostPage = cache(async (locale: Locale, page: number, categorySlug?: string) => {
+  const query = buildBlogPostsQuery(locale, categorySlug, true);
+  const { items, pagination } = await fetchCollectionPage<RawBlogPost>("/api/blog-posts", query, page);
+  return { posts: items.map((item) => mapBlogPost(item)!), pagination };
+});
+
+export const getProjectPage = cache(async (locale: Locale, page: number, categorySlug?: string) => {
+  const query = buildProjectsQuery(locale, categorySlug, true);
+  const { items, pagination } = await fetchCollectionPage<RawProject>("/api/projects", query, page);
+  return { projects: items.map((item) => mapProject(item)!), pagination };
+});
+
+// Check hreflang targets without loading a second page of images.
+export async function hasListingPage(
+  collection: "products" | "blog-posts" | "projects",
+  locale: Locale,
+  page: number,
+  categorySlug?: string,
+) {
+  const query = categoryQuery(locale, categorySlug, collection === "projects" ? "projectType" : "category");
+  query.set("fields[0]", "slug");
+  query.set("pagination[start]", String((page - 1) * ITEMS_PER_PAGE));
+  query.set("pagination[limit]", "1");
+  query.set("pagination[withCount]", "false");
+  const { data } = await strapiFetch<{ data: StrapiEntity[] }>(`/api/${collection}`, query);
+  return data.length > 0;
+}
+
+async function fetchProducts(locale: Locale, options?: StrapiFetchOptions) {
+  const entries = await fetchCollection<RawProduct>("/api/products", buildProductsQuery(locale), options);
+  return entries.map((entry) => mapProduct(entry)!);
 }
 
 export const getProducts = cache(async (locale: Locale) => fetchProducts(locale));
@@ -1594,15 +1670,8 @@ export async function getFreshProducts(locale: Locale) {
 }
 
 async function fetchBlogPosts(locale: Locale, options?: StrapiFetchOptions) {
-  const payload = await strapiFetch<StrapiEnvelope<RawBlogPost[]>>(
-    "/api/blog-posts",
-    buildBlogPostsQuery(locale),
-    options,
-  );
-
-  return normalizeCollection<RawBlogPost>(payload)
-    .map((entry) => mapBlogPost(entry))
-    .filter((entry): entry is BlogPost => Boolean(entry));
+  const entries = await fetchCollection<RawBlogPost>("/api/blog-posts", buildBlogPostsQuery(locale), options);
+  return entries.map((entry) => mapBlogPost(entry)!);
 }
 
 export const getBlogPosts = cache(async (locale: Locale) => fetchBlogPosts(locale));
@@ -1612,13 +1681,8 @@ export async function getFreshBlogPosts(locale: Locale) {
 }
 
 async function fetchProjects(locale: Locale, options?: StrapiFetchOptions) {
-  const payload = await strapiFetch<StrapiEnvelope<RawProject[]>>(
-    "/api/projects",
-    buildProjectsQuery(locale),
-    options,
-  );
-
-  return normalizeCollection<RawProject>(payload).map((entry) => mapProject(entry)!);
+  const entries = await fetchCollection<RawProject>("/api/projects", buildProjectsQuery(locale), options);
+  return entries.map((entry) => mapProject(entry)!);
 }
 
 export const getProjects = cache(async (locale: Locale) => fetchProjects(locale));

@@ -38,6 +38,11 @@ function isExternalHref(href: string) {
   return /^(https?:|mailto:|tel:|#)/i.test(href);
 }
 
+// Older Strapi footer entries still link to the catalog filter.
+function footerPath(href: string) {
+  return href.replace(/^\/?catalog\?category=([\w-]+)(?=#|$)/, "/categories/$1");
+}
+
 function renderBrandName(name: string) {
   const cutIndex = Math.max(1, name.length - 5);
 
@@ -161,7 +166,7 @@ export function SiteFooter({ locale, settings }: Props) {
                       return (
                         <Link
                           key={`${group.title}-${item.label}`}
-                          href={withLocale(locale, item.href)}
+                          href={withLocale(locale, footerPath(item.href))}
                           className="footer-link text-white/60"
                         >
                           {item.label}

@@ -215,6 +215,9 @@ export default async function ProductPage({ params }: PageProps) {
     buildBreadcrumbSchema(origin, [
       { name: settings.siteName || homeBreadcrumbLabels[typedLocale], path: withLocale(typedLocale) },
       { name: settings.navCatalogLabel, path: withLocale(typedLocale, "/catalog") },
+      ...(primaryCategory
+        ? [{ name: primaryCategory.name, path: withLocale(typedLocale, `/categories/${primaryCategory.slug}`) }]
+        : []),
       { name: product.name, path: productPath },
     ]),
   ];
@@ -287,7 +290,7 @@ export default async function ProductPage({ params }: PageProps) {
               <ChevronRightIcon className="h-3 w-3" />
               <Link
                 className="transition-colors hover:text-[var(--color-foreground)]"
-                href={withLocale(typedLocale, `/catalog?category=${category.slug}`)}
+                href={withLocale(typedLocale, `/categories/${category.slug}`)}
               >
                 {category.name}
               </Link>
