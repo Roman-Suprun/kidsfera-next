@@ -384,9 +384,9 @@ export default async function HomePage({ params }: PageProps) {
           {categories.length > previewCategories.length && (
             <Link
               href={withLocale(typedLocale, "/categories")}
-              className="group grid aspect-[4/3] place-items-center rounded-2xl bg-[var(--color-accent)] px-2 text-center text-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-offset-4"
+              className="group relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[var(--color-accent)] text-center text-[var(--color-foreground)] focus-visible:outline-2 focus-visible:outline-offset-4"
             >
-              <span className={`flex flex-col items-center gap-2 sm:gap-4 ${categoryZoom}`}>
+              <span className={`absolute inset-0 flex flex-col items-center justify-center gap-2 px-2 sm:gap-4 ${categoryZoom}`}>
                 <span className="grid size-9 place-items-center rounded-full bg-[var(--color-surface-strong)] text-[var(--color-accent)] sm:size-14">
                   <ArrowRightIcon className="size-5 sm:size-7" />
                 </span>
