@@ -1,72 +1,47 @@
-"use client";
-
-import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { Pagination } from "@/components/pagination";
+import { ArrowRightIcon, ChevronDownIcon, SlidersHorizontalIcon } from "@/components/icons";
 import { StrapiImage } from "@/components/strapi-image";
-import {
-  ArrowRightIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
-  SlidersHorizontalIcon,
-} from "@/components/icons";
-import type { Locale } from "@/lib/i18n";
-import { withLocale } from "@/lib/i18n";
-import { getProductPriceLabel, type CatalogPage, type Category, type Product } from "@/lib/strapi";
+import { formatItemCount, type Locale, withLocale } from "@/lib/i18n";
+import { getProductPriceLabel, type CatalogPage, type Category, type Product, type PaginationInfo } from "@/lib/strapi";
 
 type Props = {
   locale: Locale;
   page: CatalogPage;
   categories: Category[];
   products: Product[];
-  initialCategory?: string | null;
+  path: string;
+  pagination: PaginationInfo;
+  activeSlug?: string;
 };
 
-export function CatalogBrowser({
-  locale,
-  page,
-  categories,
-  products,
-  initialCategory,
-}: Props) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [categoryFilter, setCategoryFilter] = useState<string | null>(initialCategory ?? null);
-  const [showFilters, setShowFilters] = useState(false);
-
-  useEffect(() => {
-    setCategoryFilter(initialCategory ?? null);
-  }, [initialCategory]);
-
-  function handleCategoryFilterChange(nextCategory: string | null) {
-    setCategoryFilter(nextCategory);
-
-    const params = new URLSearchParams(searchParams.toString());
-
-    if (nextCategory) {
-      params.set("category", nextCategory);
-    } else {
-      params.delete("category");
-    }
-
-    const nextQuery = params.toString();
-    router.replace(nextQuery ? `${pathname}?${nextQuery}` : pathname, { scroll: false });
-  }
-
-  const filteredProducts = useMemo(() => {
-    return products.filter((product) => {
-      if (
-        categoryFilter &&
-        !product.categories.some((category) => category.slug === categoryFilter)
-      ) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [categoryFilter, products]);
+export function CatalogBrowser({ locale, page, categories, products, path, pagination, activeSlug }: Props) {
+  const navigation = (
+    <nav aria-label={page.categoryLabel} className="flex flex-col gap-1">
+      <Link
+        href={withLocale(locale, "/catalog")}
+        aria-current={!activeSlug ? "page" : undefined}
+        className="rounded-xl px-3 py-2 text-sm text-[var(--color-muted-foreground)] hover:bg-[var(--color-panel)] aria-[current=page]:bg-[var(--color-primary)] aria-[current=page]:font-semibold aria-[current=page]:text-white"
+      >
+        {page.allLabel}
+      </Link>
+      {categories.map((category) => {
+        const active = category.slug === activeSlug;
+        return (
+          <Link
+            key={category.slug}
+            href={withLocale(locale, `/categories/${category.slug}`)}
+            aria-current={active ? "page" : undefined}
+            className="rounded-xl px-3 py-2 text-sm text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-panel)] hover:text-[var(--color-foreground)] aria-[current=page]:font-semibold aria-[current=page]:text-[var(--color-foreground)]"
+            style={active ? { backgroundColor: `${category.themeColor}22` } : undefined}
+          >
+            {category.name}
+          </Link>
+        );
+      })}
+    </nav>
+  );
 
   return (
     <div className="flex gap-8">
@@ -75,113 +50,30 @@ export function CatalogBrowser({
           <p className="mb-4 text-xs font-bold uppercase tracking-widest text-[var(--color-muted-foreground)]">
             {page.categoryLabel}
           </p>
-          <div className="mb-8 flex flex-col gap-1">
-            <button
-              className={`rounded-xl px-3 py-2 text-left text-sm transition-colors ${
-                categoryFilter === null
-                  ? "bg-[var(--color-primary)] font-semibold text-white"
-                  : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-panel)] hover:text-[var(--color-foreground)]"
-              }`}
-              onClick={() => handleCategoryFilterChange(null)}
-              type="button"
-            >
-              {page.allLabel}
-            </button>
-            {categories.map((category) => (
-              <button
-                key={category.slug}
-                className={`rounded-xl px-3 py-2 text-left text-sm transition-colors ${
-                  categoryFilter === category.slug
-                    ? "font-semibold"
-                    : "text-[var(--color-muted-foreground)] hover:bg-[var(--color-panel)] hover:text-[var(--color-foreground)]"
-                }`}
-                onClick={() => handleCategoryFilterChange(category.slug)}
-                style={
-                  categoryFilter === category.slug
-                    ? {
-                        backgroundColor: `${category.themeColor}22`,
-                        color: category.themeColor,
-                      }
-                    : undefined
-                }
-                type="button"
-              >
-                {category.name}
-              </button>
-            ))}
-          </div>
+          {navigation}
         </div>
       </aside>
 
       <div className="min-w-0 flex-1">
-        <div className="mb-6 md:hidden">
-          <button
-            className="inline-flex items-center gap-2 rounded-xl bg-[var(--color-panel)] px-4 py-2.5 text-sm font-medium"
-            onClick={() => setShowFilters((value) => !value)}
-            type="button"
-          >
-            <SlidersHorizontalIcon className="h-4 w-4" />
-            {page.filtersLabel}
-            {showFilters ? (
-              <ChevronUpIcon className="h-3.5 w-3.5" />
-            ) : (
-              <ChevronDownIcon className="h-3.5 w-3.5" />
-            )}
-          </button>
-          {showFilters ? (
+        <div className="relative mb-6 md:text-right">
+          <details key={activeSlug} className="group md:hidden">
+            <summary className="inline-flex cursor-pointer list-none items-center gap-2 rounded-xl bg-[var(--color-panel)] px-4 py-2.5 text-sm font-medium">
+              <SlidersHorizontalIcon className="h-4 w-4" />
+              {page.filtersLabel}
+              <ChevronDownIcon className="h-3.5 w-3.5 group-open:rotate-180" />
+            </summary>
             <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-white p-4">
-              <div>
-                <p className="mb-3 text-xs font-bold uppercase tracking-wide text-[var(--color-muted-foreground)]">
-                  {page.categoryLabel}
-                </p>
-                <div className="flex flex-col gap-1">
-                  <button
-                    className={`rounded-lg px-2 py-1.5 text-left text-xs ${
-                      categoryFilter === null
-                        ? "bg-[var(--color-primary)] font-bold text-white"
-                        : "text-[var(--color-muted-foreground)]"
-                    }`}
-                    onClick={() => handleCategoryFilterChange(null)}
-                    type="button"
-                  >
-                    {page.allLabel}
-                  </button>
-                  {categories.map((category) => (
-                    <button
-                      key={category.slug}
-                      className={`rounded-lg px-2 py-1.5 text-left text-xs ${
-                        categoryFilter === category.slug
-                          ? "font-bold"
-                          : "text-[var(--color-muted-foreground)]"
-                      }`}
-                      onClick={() => handleCategoryFilterChange(category.slug)}
-                      style={
-                        categoryFilter === category.slug
-                          ? {
-                              color: category.themeColor,
-                            }
-                          : undefined
-                      }
-                      type="button"
-                    >
-                      {category.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              {navigation}
             </div>
-          ) : null}
-        </div>
-
-        <div className="mb-6 flex items-center justify-end gap-4">
-          <p className="text-sm text-[var(--color-muted-foreground)]">
-            {filteredProducts.length} {page.itemsLabel}
+          </details>
+          <p className="absolute top-0 right-0 py-2.5 text-sm text-[var(--color-muted-foreground)] md:static md:py-0">
+            {formatItemCount(locale, pagination.total, page.itemsLabel)}
           </p>
         </div>
 
-        {filteredProducts.length ? (
+        {products.length ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {filteredProducts.map((product) => (
+            {products.map((product) => (
               <Link
                 key={product.slug}
                 className="group overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white text-left transition-all hover:border-[color:rgba(255,69,0,0.3)] hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
@@ -224,12 +116,12 @@ export function CatalogBrowser({
                   ) : null}
                 </div>
                 <div className="p-5">
-                  <h3
+                  <h2
                     className="font-display mb-1 text-base font-bold"
                     style={{ fontSize: "0.85rem" }}
                   >
                     {product.name}
-                  </h3>
+                  </h2>
                   <div className="mt-5 flex items-center justify-between gap-4">
                     <span className="text-sm font-bold text-[var(--color-primary)]">
                       {getProductPriceLabel(product, locale)}
@@ -248,6 +140,7 @@ export function CatalogBrowser({
             {page.noResultsLabel}
           </div>
         )}
+        <Pagination locale={locale} path={path} pagination={pagination} />
       </div>
     </div>
   );

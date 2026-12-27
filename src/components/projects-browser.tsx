@@ -1,92 +1,40 @@
-"use client";
-
-import { useMemo, useState } from "react";
 import Link from "next/link";
 
 import { ArrowRightIcon, MapPinIcon } from "@/components/icons";
+import { ListingFilters } from "@/components/listing-filters";
+import { Pagination } from "@/components/pagination";
 import { StrapiImage } from "@/components/strapi-image";
 import type { Locale } from "@/lib/i18n";
 import { withLocale } from "@/lib/i18n";
 import { inferProjectThemeColor } from "@/lib/project-presentation";
-import type { Project, ProjectsPage } from "@/lib/strapi";
+import type { Category, PaginationInfo, Project, ProjectsPage } from "@/lib/strapi";
 
 type Props = {
   locale: Locale;
+  pagination: PaginationInfo;
+  path: string;
+  activeSlug?: string;
   projects: Project[];
+  categories: Category[];
   page: Pick<ProjectsPage, "filterAllLabel" | "viewProjectLabel">;
 };
 
-export function ProjectsBrowser({ locale, projects, page }: Props) {
-  const [typeFilter, setTypeFilter] = useState<string | null>(null);
-
-  const projectTypes = useMemo(
-    () =>
-      Array.from(
-        new Map(
-          projects.flatMap((project) =>
-            project.categories.map((category) => [category.slug, category] as const),
-          ),
-        ).values(),
-      ),
-    [projects],
-  );
-  const projectTypeColors = useMemo(
-    () =>
-      new Map(
-        projectTypes.map((category) => [category.slug, category.themeColor]),
-      ),
-    [projectTypes],
-  );
-
-  const filteredProjects = useMemo(() => {
-    if (!typeFilter) {
-      return projects;
-    }
-
-    return projects.filter((project) =>
-      project.categories.some((category) => category.slug === typeFilter),
-    );
-  }, [projects, typeFilter]);
-
+export function ProjectsBrowser({ locale, projects, page, categories, pagination, path, activeSlug }: Props) {
   return (
     <div className="mx-auto max-w-7xl px-6 py-12">
-      <div className="mb-10 flex flex-wrap gap-2">
-        <button
-          className={`rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-            typeFilter === null
-              ? "bg-[var(--color-primary)] text-white"
-              : "bg-[var(--color-panel)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-panel-strong)]"
-          }`}
-          onClick={() => setTypeFilter(null)}
-          type="button"
-        >
-          {page.filterAllLabel}
-        </button>
-        {projectTypes.map((projectType) => {
-          const color =
-            projectTypeColors.get(projectType.slug) ?? inferProjectThemeColor(projectType.name);
-          const isActive = typeFilter === projectType.slug;
-
-          return (
-            <button
-              key={projectType.slug}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-all ${
-                isActive
-                  ? "text-white"
-                  : "bg-[var(--color-panel)] text-[var(--color-muted-foreground)] hover:bg-[var(--color-panel-strong)]"
-              }`}
-              onClick={() => setTypeFilter(isActive ? null : projectType.slug)}
-              style={isActive ? { backgroundColor: color } : undefined}
-              type="button"
-            >
-              {projectType.name}
-            </button>
-          );
-        })}
+      <div className="mb-10">
+        <ListingFilters
+          path={withLocale(locale, "/projects")}
+          allLabel={page.filterAllLabel}
+          activeSlug={activeSlug}
+          categories={categories.map(({ slug, name, themeColor }) => ({
+            slug, name, color: themeColor || inferProjectThemeColor(name),
+          }))}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {filteredProjects.map((project) => {
+        {projects.map((project) => {
           return (
             <Link
               key={project.slug}
@@ -155,6 +103,7 @@ export function ProjectsBrowser({ locale, projects, page }: Props) {
           );
         })}
       </div>
+      <Pagination locale={locale} path={path} pagination={pagination} />
     </div>
   );
 }

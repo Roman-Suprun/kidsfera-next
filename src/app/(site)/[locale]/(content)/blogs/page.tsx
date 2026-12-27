@@ -3,69 +3,51 @@ import type { Metadata } from "next";
 
 import { BlogsBrowser } from "@/components/blogs-browser";
 import { getEnabledLocaleStaticParams } from "@/lib/locale-routing";
-import { buildMetadata } from "@/lib/metadata";
-import { isLocale, type Locale, withLocale } from "@/lib/i18n";
-import {
-  getBaseSiteUrl,
-  getBlogCategories,
-  getBlogPage,
-  getBlogPosts,
-} from "@/lib/strapi";
+import { isLocale, withLocale } from "@/lib/i18n";
+import { paginatedMetadata, readSectionParams, type ListingSearchParams } from "@/lib/pagination";
+import { getBlogCategories, getBlogPage, getBlogPostPage } from "@/lib/strapi";
 
 type PageProps = {
   params: Promise<{ locale: string }>;
+  searchParams: Promise<ListingSearchParams>;
 };
 
 export async function generateStaticParams() {
   return getEnabledLocaleStaticParams();
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+async function loadBlogs({ params, searchParams }: PageProps) {
   const { locale } = await params;
+  if (!isLocale(locale)) notFound();
 
-  if (!isLocale(locale)) {
-    return {};
-  }
+  const { pageNumber, slug, path } = readSectionParams(withLocale(locale, "/blogs"), await searchParams);
+  const [page, categories, { posts, pagination }] = await Promise.all([
+    getBlogPage(locale),
+    getBlogCategories(locale),
+    getBlogPostPage(locale, pageNumber, slug),
+  ]);
+  if (!page || (pageNumber > 1 && pageNumber > pagination.pageCount)) notFound();
+  if (slug && !categories.some((category) => category.slug === slug)) notFound();
 
-  const [page, posts] = await Promise.all([getBlogPage(locale), getBlogPosts(locale)]);
+  return { locale, path, page, categories, posts, pagination, activeSlug: slug };
+}
 
-  if (!page) {
-    return {};
-  }
-
-  return buildMetadata(page.seo, {
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const { locale, path, page, posts, pagination, activeSlug } = await loadBlogs(props);
+  return paginatedMetadata({
+    section: "blogs",
+    locale,
+    path,
+    pagination,
+    filtered: Boolean(activeSlug),
+    seo: page.seo,
     title: page.heroEyebrow,
     description: page.heroSubtitle,
-    baseUrl: getBaseSiteUrl(),
-    canonicalPath: withLocale(locale, "/blogs"),
-    imageUrl: posts.find((post) => post.featured)?.coverImage?.url ?? posts[0]?.coverImage?.url,
+    imageUrl: posts[0]?.coverImage?.url,
   });
 }
 
-export default async function BlogsPage({ params }: PageProps) {
-  const { locale } = await params;
-
-  if (!isLocale(locale)) {
-    notFound();
-  }
-
-  const typedLocale = locale as Locale;
-  const [page, categories, posts] = await Promise.all([
-    getBlogPage(typedLocale),
-    getBlogCategories(typedLocale),
-    getBlogPosts(typedLocale),
-  ]);
-
-  if (!page) {
-    notFound();
-  }
-
-  return (
-    <BlogsBrowser
-      locale={typedLocale}
-      page={page}
-      categories={categories}
-      posts={posts}
-    />
-  );
+export default async function BlogsPage(props: PageProps) {
+  const listing = await loadBlogs(props);
+  return <BlogsBrowser {...listing} />;
 }

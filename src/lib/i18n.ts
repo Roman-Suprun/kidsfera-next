@@ -26,6 +26,20 @@ export const defaultItemsLabelByLocale: Record<Locale, string> = {
   pl: "pozycji",
 };
 
+const itemForms: Record<Locale, { one: string; few?: string }> = {
+  uk: { one: "товар", few: "товари" },
+  ru: { one: "товар", few: "товара" },
+  en: { one: "item" },
+  pl: { one: "pozycja", few: "pozycje" },
+};
+
+export function formatItemCount(locale: Locale, count: number, label = defaultItemsLabelByLocale[locale]) {
+  const form = new Intl.PluralRules(locale).select(count);
+  const forms = itemForms[locale];
+  const unit = form === "one" ? forms.one : form === "few" ? forms.few : undefined;
+  return `${count} ${label === defaultItemsLabelByLocale[locale] ? unit ?? label : label}`;
+}
+
 const localePathPattern = new RegExp(`^/(${locales.join("|")})(?=/|$)`);
 
 export function isLocale(value: string): value is Locale {

@@ -49,7 +49,7 @@ export function FeaturedProductsTabs({ locale, eyebrow, title, items }: Props) {
   const activeItem = items[activeIndex] ?? items[0];
   const styles = themeMap[activeItem.theme];
   const categoryHref = activeItem.linkedCategory?.slug
-    ? withLocale(locale, `/catalog?category=${activeItem.linkedCategory.slug}`)
+    ? withLocale(locale, `/categories/${activeItem.linkedCategory.slug}`)
     : withLocale(locale, "/catalog");
   const activeImage = activeItem.image;
 

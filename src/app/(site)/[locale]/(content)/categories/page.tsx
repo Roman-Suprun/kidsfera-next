@@ -6,7 +6,7 @@ import { ArrowRightIcon, ChevronRightIcon } from "@/components/icons";
 import { StrapiImage } from "@/components/strapi-image";
 import { getEnabledLocaleStaticParams } from "@/lib/locale-routing";
 import { buildMetadata } from "@/lib/metadata";
-import { defaultItemsLabelByLocale, isLocale, type Locale, withLocale } from "@/lib/i18n";
+import { formatItemCount, isLocale, type Locale, withLocale } from "@/lib/i18n";
 import {
   getBaseSiteUrl,
   getCategories,
@@ -75,7 +75,6 @@ export default async function CategoriesPage({ params }: PageProps) {
     }
   }
 
-  const itemsLabel = catalogPage?.itemsLabel ?? defaultItemsLabelByLocale[typedLocale];
 
   return (
     <div className="page-offset min-h-screen bg-[var(--color-background)]">
@@ -105,7 +104,7 @@ export default async function CategoriesPage({ params }: PageProps) {
                 {page.allProductsLabel}
               </p>
               <p className="mt-0.5 text-sm text-white/50">
-                {products.length} {itemsLabel}
+                {formatItemCount(typedLocale, products.length, catalogPage?.itemsLabel)}
               </p>
             </div>
           </div>
@@ -120,7 +119,7 @@ export default async function CategoriesPage({ params }: PageProps) {
               <Link
                 key={category.slug}
                 className="group relative aspect-[4/3] overflow-hidden rounded-3xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                href={withLocale(typedLocale, `/catalog?category=${category.slug}`)}
+                href={withLocale(typedLocale, `/categories/${category.slug}`)}
               >
                 {category.imageUrl ? (
                   <StrapiImage
