@@ -476,6 +476,8 @@ export type Category = {
   seo?: Seo | null;
 };
 
+type ProductCategory = Pick<Category, "slug" | "name" | "themeColor">;
+
 export type Product = {
   relatedLinks?: LinkGroup | null;
   id?: number;
@@ -498,8 +500,8 @@ export type Product = {
   sortOrder?: number | null;
   featured?: boolean | null;
   seo?: Seo | null;
-  categories: Category[];
-  category?: Category | null;
+  categories: ProductCategory[];
+  category?: ProductCategory | null;
 };
 
 const productPriceCopy: Record<
@@ -541,7 +543,7 @@ export function getProductPriceLabel(product: Product, locale: Locale) {
   }
 
   const formattedPrice = new Intl.NumberFormat(copy.numberLocale, {
-    minimumFractionDigits: 0,
+    minimumFractionDigits: Number.isInteger(product.fromPrice) ? 0 : 2,
     maximumFractionDigits: 2,
   }).format(product.fromPrice);
   const currencyLabel = product.priceCurrency === "UAH" ? "грн" : product.priceCurrency;
@@ -902,6 +904,25 @@ async function fetchCollection<T>(path: string, query: URLSearchParams, options?
   return items;
 }
 
+// Keep sitemap reads independent of page galleries, rich text and nested relations.
+export async function getSitemapItems(
+  collection: "categories" | "products" | "projects" | "blog-posts" | "solutions",
+  locale: Locale,
+) {
+  const query = baseQuery(locale);
+  query.set("fields[0]", "slug");
+  query.set("fields[1]", "updatedAt");
+  query.set("populate[seo][fields][0]", "canonicalPath");
+  query.set("populate[seo][fields][1]", "noIndex");
+  query.set("sort[0]", "slug:asc");
+  return fetchCollection<{
+    slug: string;
+    documentId: string;
+    updatedAt: string;
+    seo?: Seo | null;
+  }>(`/api/${collection}`, query);
+}
+
 function categoryQuery(locale: Locale, slug?: string, relation = "category") {
   const query = baseQuery(locale);
   if (slug) query.set(`filters[${relation}][slug][$eq]`, slug);
@@ -911,8 +932,10 @@ function categoryQuery(locale: Locale, slug?: string, relation = "category") {
 function buildProductsQuery(locale: Locale, categorySlug?: string) {
   const query = sortCollection(categoryQuery(locale, categorySlug));
   setPopulate(query, "populate[gallery][populate][0]", "image");
-  setPopulate(query, "populate[seo][populate][0]", "ogImage");
-  setPopulate(query, "populate[category][populate][0]", "image");
+  // Cards and breadcrumbs only use the category label, link and accent.
+  query.set("populate[category][fields][0]", "slug");
+  query.set("populate[category][fields][1]", "name");
+  query.set("populate[category][fields][2]", "themeColor");
   return query;
 }
 
@@ -1696,7 +1719,10 @@ export async function hasListingPage(
 }
 
 async function fetchProducts(locale: Locale, options?: StrapiFetchOptions) {
-  const entries = await fetchCollection<RawProduct>("/api/products", buildProductsQuery(locale), options);
+  const query = buildProductsQuery(locale);
+  setPopulate(query, "populate[seo][populate][0]", "ogImage");
+  setPopulate(query, "populate[relatedLinks][populate][items]", true);
+  const entries = await fetchCollection<RawProduct>("/api/products", query, options);
   return entries.map((entry) => mapProduct(entry)!);
 }
 
@@ -1810,18 +1836,9 @@ export async function getProjectFeedback(documentId: string | undefined) {
 }
 
 export async function getProductBySlug(locale: Locale, slug: string) {
-  const query = baseQuery(locale);
-  setPopulate(query, "populate[relatedLinks][populate][items]", true);
-  setPopulate(query, "populate[gallery][populate][0]", "image");
-  setPopulate(query, "populate[seo][populate][0]", "ogImage");
-  setPopulate(query, "populate[category][populate][0]", "image");
-  query.set("filters[slug][$eq]", slug);
-  query.append("sort[0]", "sortOrder:asc");
-
-  const payload = await strapiFetch<StrapiEnvelope<RawProduct[]>>("/api/products", query);
-  const [product] = normalizeCollection<RawProduct>(payload);
-
-  return mapProduct(product);
+  // The detail page already reads this cached collection for related products.
+  // Reuse it for metadata and content instead of revalidating a request per slug.
+  return (await getProducts(locale)).find((product) => product.slug === slug) ?? null;
 }
 
 export function getSiteOrigin() {

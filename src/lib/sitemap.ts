@@ -2,13 +2,7 @@ import type { MetadataRoute } from "next";
 import { type Locale, withLocale } from "@/lib/i18n";
 import { getEnabledLocales, getPreferredLocale } from "@/lib/locale-routing";
 import { isIndexablePage } from "@/lib/metadata";
-import {
-  getBlogPosts,
-  getCategories,
-  getProducts,
-  getProjects,
-  getSolutions,
-} from "@/lib/strapi";
+import { getSitemapItems } from "@/lib/strapi";
 
 type SitemapChangeFrequency = MetadataRoute.Sitemap[number]["changeFrequency"];
 
@@ -122,46 +116,24 @@ function toSitemapEntries(
 }
 
 async function getDynamicEntriesForLocale(locale: Locale, origin: string): Promise<SitemapEntrySeed[]> {
-  const [categories, products, projects, blogPosts, solutions] = await Promise.all([
-    getCategories(locale),
-    getProducts(locale),
-    getProjects(locale),
-    getBlogPosts(locale),
-    getSolutions(locale),
-  ]);
+  const collections = [
+    ["solution", "solutions", "/solutions", "weekly", 0.8],
+    ["category", "categories", "/categories", "weekly", 0.9],
+    ["product", "products", "/products", "weekly", 0.7],
+    ["project", "projects", "/projects", "monthly", 0.7],
+    ["blog", "blog-posts", "/blogs", "monthly", 0.6],
+  ] as const;
 
-  return [
-    ...toSitemapEntries(
-      "solution",
-      "/solutions",
-      locale,
-      solutions.filter((solution) =>
-        isIndexablePage(solution.seo, withLocale(locale, `/solutions/${solution.slug}`), origin),
-      ),
-      "weekly",
-      0.8,
-    ),
-    ...toSitemapEntries(
-      "category",
-      "/categories",
-      locale,
-      categories.filter((category) => !category.seo?.noIndex),
-      "weekly",
-      0.9,
-    ),
-    ...toSitemapEntries("product", "/products", locale, products, "weekly", 0.7),
-    ...toSitemapEntries(
-      "project",
-      "/projects",
-      locale,
-      projects.filter((project) =>
-        isIndexablePage(project.seo, withLocale(locale, `/projects/${project.slug}`), origin),
-      ),
-      "monthly",
-      0.7,
-    ),
-    ...toSitemapEntries("blog", "/blogs", locale, blogPosts, "monthly", 0.6),
-  ];
+  // Locales run in parallel. Read one collection at a time per locale.
+  const entries: SitemapEntrySeed[] = [];
+  for (const [key, collection, prefix, frequency, priority] of collections) {
+    const items = await getSitemapItems(collection, locale);
+    const indexable = items.filter((item) =>
+      isIndexablePage(item.seo, withLocale(locale, `${prefix}/${item.slug}`), origin),
+    );
+    entries.push(...toSitemapEntries(key, prefix, locale, indexable, frequency, priority));
+  }
+  return entries;
 }
 
 export async function getSitemapEntries(origin: string): Promise<SitemapEntry[]> {
