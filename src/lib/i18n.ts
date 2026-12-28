@@ -4,6 +4,7 @@ export type Locale = (typeof locales)[number];
 
 export const defaultLocale: Locale = "en";
 export const browserLanguageFallbackLocale: Locale = "uk";
+export const localeCookie = "kidsfera-locale";
 
 export const localeLabels: Record<Locale, string> = {
   en: "English",
