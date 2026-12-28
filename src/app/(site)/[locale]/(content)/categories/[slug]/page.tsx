@@ -1,3 +1,5 @@
+import { StrapiRichText } from "@/components/strapi-rich-text";
+import { RelatedLinks } from "@/components/related-links";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -49,6 +51,7 @@ export default async function CategoryPage(props: PageProps) {
     { name: settings.navCategoriesLabel, path: withLocale(locale, "/categories") },
     { name: category.name, path },
   ];
+  const heading = category.pageHeading?.trim() || category.name;
   const description = category.description || category.cardDescription;
 
   return (
@@ -58,7 +61,7 @@ export default async function CategoryPage(props: PageProps) {
         {
           "@context": "https://schema.org",
           "@type": "CollectionPage",
-          name: category.name,
+          name: heading,
           description,
           url: new URL(pageUrl(path, pagination.page), origin).href,
           inLanguage: locale,
@@ -91,7 +94,7 @@ export default async function CategoryPage(props: PageProps) {
             </li>
           ))}
         </ol>
-        <h1 className="font-display text-3xl font-bold md:text-4xl">{category.name}</h1>
+        <h1 className="font-display text-3xl font-bold md:text-4xl">{heading}</h1>
         <p className="mt-4 mb-10 max-w-3xl whitespace-pre-line leading-relaxed text-[var(--color-muted-foreground)]">
           {description}
         </p>
@@ -104,6 +107,17 @@ export default async function CategoryPage(props: PageProps) {
           pagination={pagination}
           path={path}
         />
+        {pagination.page === 1 && (
+          <>
+            {category.seoContent?.trim() && (
+              <StrapiRichText
+                className="mt-14 max-w-3xl leading-relaxed [&_p]:text-[var(--color-muted-foreground)]"
+                content={category.seoContent}
+              />
+            )}
+            <RelatedLinks locale={locale} group={category.relatedLinks} />
+          </>
+        )}
       </div>
     </section>
   );

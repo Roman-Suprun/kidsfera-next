@@ -1,3 +1,4 @@
+import { sectionSeo } from "@/lib/page-copy";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -40,7 +41,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     path,
     pagination,
     filtered: Boolean(activeSlug),
-    seo: page.seo,
+    seo: sectionSeo(locale, "blogs", page.seo),
     title: page.heroEyebrow,
     description: page.heroSubtitle,
     imageUrl: posts[0]?.coverImage?.url,

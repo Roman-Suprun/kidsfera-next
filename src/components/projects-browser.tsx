@@ -44,7 +44,7 @@ export function ProjectsBrowser({ locale, projects, page, categories, pagination
               <div className="relative aspect-[16/10] overflow-hidden bg-[var(--color-panel)]">
                 {project.imageUrl ? (
                   <StrapiImage
-                    alt={project.title}
+                    alt={project.imageUrl.alt}
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                     fill
                     image={project.imageUrl}

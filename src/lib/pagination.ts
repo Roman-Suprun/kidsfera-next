@@ -84,7 +84,7 @@ export async function listingMetadata(listing: Awaited<ReturnType<typeof getList
     locale, path, pagination, category,
     section: "catalog",
     seo: category ? category.seo : page.seo,
-    title: category ? `${category.name} | Kidsfera` : page.title,
+    title: category ? `${category.pageHeading?.trim() || category.name} | Kidsfera` : page.title,
     description: category
       ? category.description || category.cardDescription
       : page.description || page.title,

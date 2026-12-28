@@ -72,69 +72,7 @@ export function CatalogBrowser({ locale, page, categories, products, path, pagin
         </div>
 
         {products.length ? (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {products.map((product) => (
-              <Link
-                key={product.slug}
-                className="group overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white text-left transition-all hover:border-[color:rgba(255,69,0,0.3)] hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
-                href={withLocale(locale, `/products/${product.slug}`)}
-              >
-                <div className="relative aspect-[4/3] bg-[var(--color-panel)]">
-                  {product.gallery[0] ? (
-                    <StrapiImage
-                      alt={product.gallery[0].alt}
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                      fill
-                      image={product.gallery[0]}
-                      sizes="(min-width: 1280px) 20vw, (min-width: 640px) 50vw, 100vw"
-                    />
-                  ) : null}
-                  {product.categories.length ? (
-                    <div className="absolute left-3 top-3 flex max-w-[70%] flex-wrap gap-1">
-                      {product.categories.slice(0, 2).map((category) => (
-                        <span
-                          key={`${product.slug}-${category.slug}`}
-                          className="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold text-white"
-                          style={{ backgroundColor: category.themeColor }}
-                        >
-                          {category.name}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                  {product.certifications.length ? (
-                    <div className="absolute right-3 top-3 flex gap-1">
-                      {product.certifications.slice(0, 2).map((badge) => (
-                        <span
-                          key={badge.label}
-                          className="inline-flex rounded-full bg-white/90 px-2 py-1 text-[10px] font-bold text-[var(--color-foreground)]"
-                        >
-                          {badge.label}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-                <div className="p-5">
-                  <h2
-                    className="font-display mb-1 text-base font-bold"
-                    style={{ fontSize: "0.85rem" }}
-                  >
-                    {product.name}
-                  </h2>
-                  <div className="mt-5 flex items-center justify-between gap-4">
-                    <span className="text-sm font-bold text-[var(--color-primary)]">
-                      {getProductPriceLabel(product, locale)}
-                    </span>
-                    <span className="inline-flex items-center gap-1 text-xs text-[var(--color-muted-foreground)] transition-all group-hover:gap-2 group-hover:text-[var(--color-primary)]">
-                      {page.viewDetailsLabel}
-                      <ArrowRightIcon className="h-3 w-3" />
-                    </span>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
+          <ProductGrid locale={locale} products={products} page={page} />
         ) : (
           <div className="py-24 text-center text-[var(--color-muted-foreground)]">
             {page.noResultsLabel}
@@ -142,6 +80,74 @@ export function CatalogBrowser({ locale, page, categories, products, path, pagin
         )}
         <Pagination locale={locale} path={path} pagination={pagination} />
       </div>
+    </div>
+  );
+}
+
+export function ProductGrid({ locale, products, page }: Pick<Props, "locale" | "products" | "page">) {
+  return (
+    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      {products.map((product) => (
+        <Link
+          key={product.slug}
+          className="group overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white text-left transition-all hover:border-[color:rgba(255,69,0,0.3)] hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+          href={withLocale(locale, `/products/${product.slug}`)}
+        >
+          <div className="relative aspect-[4/3] bg-[var(--color-panel)]">
+            {product.gallery[0] ? (
+              <StrapiImage
+                alt={product.gallery[0].alt}
+                className="object-cover transition-transform duration-500 group-hover:scale-105"
+                fill
+                image={product.gallery[0]}
+                sizes="(min-width: 1280px) 20vw, (min-width: 640px) 50vw, 100vw"
+              />
+            ) : null}
+            {product.categories.length ? (
+              <div className="absolute left-3 top-3 flex max-w-[70%] flex-wrap gap-1">
+                {product.categories.slice(0, 2).map((category) => (
+                  <span
+                    key={`${product.slug}-${category.slug}`}
+                    className="inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold text-white"
+                    style={{ backgroundColor: category.themeColor }}
+                  >
+                    {category.name}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+            {product.certifications.length ? (
+              <div className="absolute right-3 top-3 flex gap-1">
+                {product.certifications.slice(0, 2).map((badge) => (
+                  <span
+                    key={badge.label}
+                    className="inline-flex rounded-full bg-white/90 px-2 py-1 text-[10px] font-bold text-[var(--color-foreground)]"
+                  >
+                    {badge.label}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          <div className="p-5">
+            <h2
+              className="font-display mb-1 text-base font-bold"
+              style={{ fontSize: "0.85rem" }}
+            >
+              {product.name}
+            </h2>
+            <div className="mt-5 flex items-center justify-between gap-4">
+              <span className="text-sm font-bold text-[var(--color-primary)]">
+                {getProductPriceLabel(product, locale)}
+              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-[var(--color-muted-foreground)] transition-all group-hover:gap-2 group-hover:text-[var(--color-primary)]">
+                {page.viewDetailsLabel}
+                <ArrowRightIcon className="h-3 w-3" />
+              </span>
+            </div>
+          </div>
+        </Link>
+      ))}
     </div>
   );
 }

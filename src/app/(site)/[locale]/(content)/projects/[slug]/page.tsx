@@ -1,3 +1,4 @@
+import { projectCopy } from "@/lib/page-copy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -13,8 +14,8 @@ import { QuoteRequestLink } from "@/components/quote-request-link";
 import { StrapiRichText } from "@/components/strapi-rich-text";
 import { StrapiImage } from "@/components/strapi-image";
 import { buildBreadcrumbSchema, StructuredData } from "@/components/structured-data";
-import { getLocalizedStaticParams } from "@/lib/locale-routing";
-import { buildMetadata } from "@/lib/metadata";
+import { getEnabledLocales, getLocalizedStaticParams, getPreferredLocale } from "@/lib/locale-routing";
+import { buildMetadata, isIndexablePage } from "@/lib/metadata";
 import {
   inferProjectThemeColor,
   projectPageCopy,
@@ -25,6 +26,7 @@ import {
   getProductPriceLabel,
   getProductPageLabels,
   getProjectBySlug,
+  getProjectLinks,
   getProjects,
   type ImageLink,
 } from "@/lib/strapi";
@@ -67,13 +69,31 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return {};
   }
 
-  return buildMetadata(undefined, {
-    title: project.title,
-    description: project.description || project.subtitle,
-    baseUrl: getBaseSiteUrl(),
-    canonicalPath: withLocale(locale, `/projects/${slug}`),
+  const { title, description } = projectCopy(locale, project);
+  const baseUrl = getBaseSiteUrl();
+  const canonicalPath = withLocale(locale, `/projects/${slug}`);
+  const metadata = buildMetadata(project.seo, {
+    title,
+    description,
+    baseUrl,
+    canonicalPath,
     imageUrl: project.gallery[0]?.url || project.imageUrl?.url,
   });
+  if (!isIndexablePage(project.seo, canonicalPath, baseUrl)) return metadata;
+
+  const locales = await getEnabledLocales();
+  const translations = await Promise.all(locales.map(async (target) => {
+    const translation = target === locale ? project : (await getProjectLinks(target)).find((item) =>
+      project.documentId ? item.documentId === project.documentId : item.slug === project.slug,
+    );
+    if (!translation) return null;
+    const path = withLocale(target, "/projects/" + translation.slug);
+    if (!isIndexablePage(translation.seo, path, baseUrl)) return null;
+    return [target, new URL(path, baseUrl).href] as const;
+  }));
+  const languages = Object.fromEntries(translations.filter((entry) => entry !== null));
+  languages["x-default"] = languages[getPreferredLocale(locales)] ?? languages[locale];
+  return { ...metadata, alternates: { ...metadata.alternates, languages } };
 }
 
 export default async function ProjectPage({ params }: PageProps) {
@@ -94,6 +114,7 @@ export default async function ProjectPage({ params }: PageProps) {
     notFound();
   }
 
+  const { heading, description } = projectCopy(typedLocale, project);
   const copy = projectPageCopy[typedLocale];
   const themeColor =
     project.themeColor ??
@@ -134,15 +155,16 @@ export default async function ProjectPage({ params }: PageProps) {
   const projectPath = withLocale(typedLocale, `/projects/${project.slug}`);
   const structuredData = [
     buildBreadcrumbSchema(origin, [
-      { name: "Home", path: withLocale(typedLocale) },
+      { name: "Kidsfera", path: withLocale(typedLocale) },
       { name: copy.backToProjects, path: withLocale(typedLocale, "/projects") },
       { name: project.title, path: projectPath },
     ]),
     {
       "@context": "https://schema.org",
       "@type": "CreativeWork",
-      name: project.title,
-      description: project.description || project.subtitle,
+      name: heading,
+      description: project.seo?.metaDescription || description,
+      inLanguage: typedLocale,
       url: new URL(projectPath, `${origin}/`).toString(),
       ...(uniqueGallery.length ? { image: uniqueGallery.map((image) => image.url) } : {}),
       ...(project.location ? { contentLocation: project.location } : {}),
@@ -176,13 +198,14 @@ export default async function ProjectPage({ params }: PageProps) {
           <div className="lg:col-span-2">
             <div className="mb-4 flex flex-wrap gap-2">
               {project.categories.map((category) => (
-                <span
+                <Link
+                  href={withLocale(typedLocale, `/categories/${category.slug}`)}
                   key={`${project.slug}-${category.slug}`}
                   className="inline-flex rounded-full px-3 py-1 text-xs font-bold text-white"
                   style={{ backgroundColor: category.themeColor }}
                 >
                   {category.name}
-                </span>
+                </Link>
               ))}
               {project.yearLabel ? (
                 <span className="rounded-full bg-[var(--color-panel)] px-2.5 py-1 text-xs font-medium text-[var(--color-muted-foreground)]">
@@ -198,7 +221,7 @@ export default async function ProjectPage({ params }: PageProps) {
 
             <h1 className="font-display mb-2 text-3xl font-bold md:text-4xl">
               {project.countryFlag ? `${project.countryFlag} ` : ""}
-              {project.title}
+              {heading}
             </h1>
 
             <p className="mb-8 text-sm text-[var(--color-muted-foreground)]">
@@ -346,7 +369,7 @@ export default async function ProjectPage({ params }: PageProps) {
                     <div className="relative aspect-video bg-[var(--color-panel)]">
                       {relatedProject.imageUrl ? (
                         <StrapiImage
-                          alt={relatedProject.title}
+                          alt={relatedProject.imageUrl.alt}
                           className="object-cover transition-transform duration-500 group-hover:scale-105"
                           fill
                           image={relatedProject.imageUrl}

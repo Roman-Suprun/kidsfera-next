@@ -1,3 +1,4 @@
+import { sectionSeo } from "@/lib/page-copy";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -60,7 +61,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return {};
   }
 
-  return buildMetadata(page.seo, {
+  return buildMetadata(sectionSeo(locale, "about", page.seo), {
     title: page.heroEyebrow,
     description: page.heroDescription,
     baseUrl: getBaseSiteUrl(),

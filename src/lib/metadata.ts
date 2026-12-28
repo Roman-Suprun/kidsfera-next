@@ -1,16 +1,6 @@
 import type { Metadata } from "next";
 
-import { isPreviewDeployment } from "@/lib/strapi";
-
-type Seo = {
-  metaTitle?: string | null;
-  metaDescription?: string | null;
-  ogTitle?: string | null;
-  ogDescription?: string | null;
-  canonicalPath?: string | null;
-  ogImageUrl?: string | null;
-  noIndex?: boolean | null;
-};
+import { isPreviewDeployment, type Seo } from "@/lib/strapi";
 
 type MetadataFallback = {
   title: string;
@@ -21,6 +11,19 @@ type MetadataFallback = {
   openGraphType?: "article" | "website";
 };
 
+function resolveCanonical(path?: string | null, origin?: string) {
+  if (!path || !origin || !URL.canParse(path, origin)) return undefined;
+  const url = new URL(path, origin);
+  return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
+}
+
+// Sitemaps and language alternates should point to indexable, canonical URLs.
+export function isIndexablePage(seo: Seo | null | undefined, path: string, origin: string) {
+  if (seo?.noIndex) return false;
+  const canonical = resolveCanonical(seo?.canonicalPath, origin);
+  return !canonical || canonical === new URL(path, origin).href;
+}
+
 export function buildMetadata(
   seo: Seo | null | undefined,
   fallback: MetadataFallback,
@@ -29,11 +32,8 @@ export function buildMetadata(
   const description = seo?.metaDescription || fallback.description;
   const ogTitle = seo?.ogTitle || title;
   const ogDescription = seo?.ogDescription || description;
-  const canonicalPath = seo?.canonicalPath || fallback.canonicalPath;
-  const canonical =
-    canonicalPath && fallback.baseUrl
-      ? new URL(canonicalPath, fallback.baseUrl).toString()
-      : undefined;
+  const canonical = resolveCanonical(seo?.canonicalPath, fallback.baseUrl) ??
+    resolveCanonical(fallback.canonicalPath, fallback.baseUrl);
   const imageUrl = seo?.ogImageUrl || fallback.imageUrl || undefined;
   const noIndex = Boolean(seo?.noIndex) || isPreviewDeployment();
 
