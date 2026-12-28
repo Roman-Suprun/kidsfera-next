@@ -1,3 +1,5 @@
+import { homeHeading } from "@/lib/page-copy";
+import { RelatedLinks } from "@/components/related-links";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -208,6 +210,9 @@ export default async function HomePage({ params }: PageProps) {
     notFound();
   }
 
+  const heading = homeHeading(typedLocale, page);
+  const heroAlt = typedLocale === "uk" ? "Дитячий ігровий лабіринт Kidsfera"
+    : typedLocale === "ru" ? "Детский игровой лабиринт Kidsfera" : heading.join(" ");
   const testimonialFallback = testimonialCopy[typedLocale];
   const formCopy: ContactForm = page.contactForm ?? {
     firstNameLabel: contactFormCopy[typedLocale].firstName,
@@ -243,12 +248,12 @@ export default async function HomePage({ params }: PageProps) {
             {page.heroEyebrow}
           </div>
 
-          <h1 className="font-display mb-6 text-4xl font-bold leading-[1.1] tracking-tight md:text-6xl">
-            {page.heroTitleLine1}
+          <h1 className="font-display mb-6 text-[clamp(1.35rem,5.6vw,3rem)] font-bold leading-[1.1] tracking-tight [overflow-wrap:anywhere] md:text-[clamp(1.5rem,2.85vw,3.75rem)]">
+            {heading[0]}{" "}
             <br />
-            <span className="text-[var(--color-primary)]">{page.heroTitleLine2}</span>
+            <span className="text-[var(--color-primary)]">{heading[1]}</span>{" "}
             <br />
-            {page.heroTitleLine3}
+            {heading[2]}
           </h1>
 
           <p className="mb-10 max-w-md text-lg leading-relaxed text-[var(--color-muted-foreground)]">
@@ -286,7 +291,7 @@ export default async function HomePage({ params }: PageProps) {
         <div className="relative h-[60vw] overflow-hidden bg-[var(--color-panel)] md:h-[calc(100svh-var(--site-header-height))]">
           {page.heroImageUrl ? (
             <StrapiImage
-              alt={page.heroQuoteAttribution ?? page.heroTitleLine1}
+              alt={page.heroImageUrl.alt || heroAlt}
               className="object-cover"
               fill
               image={page.heroImageUrl}
@@ -359,7 +364,7 @@ export default async function HomePage({ params }: PageProps) {
               <div className="relative aspect-[4/3]">
                 {category.imageUrl ? (
                   <StrapiImage
-                    alt={category.name}
+                    alt={category.imageUrl.alt}
                     className={`object-cover ${categoryZoom}`}
                     fill
                     image={category.imageUrl}
@@ -397,10 +402,11 @@ export default async function HomePage({ params }: PageProps) {
             </Link>
           )}
         </div>
+        <RelatedLinks locale={typedLocale} group={page.relatedLinks} />
       </section>
 
       <FeaturedProductsTabs
-        eyebrow={page.productsSectionEyebrow}
+        eyebrow={typedLocale === "uk" && page.productsSectionEyebrow === "Наша продукція" ? "Ігрові зони" : page.productsSectionEyebrow}
         items={page.featuredProducts}
         locale={typedLocale}
         title={page.productsSectionTitle}
@@ -505,7 +511,7 @@ export default async function HomePage({ params }: PageProps) {
               >
                 {project.imageUrl ? (
                   <StrapiImage
-                    alt={project.title}
+                    alt={project.imageUrl.alt}
                     className="object-cover transition-transform duration-500 group-hover:scale-105"
                     fill
                     image={project.imageUrl}

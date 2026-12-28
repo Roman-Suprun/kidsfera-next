@@ -102,7 +102,7 @@ export function FeaturedProductsTabs({ locale, eyebrow, title, items }: Props) {
               href={categoryHref}
               className={`mt-10 inline-flex w-fit items-center gap-2 rounded-xl px-6 py-3 text-sm font-semibold ${styles.button}`}
             >
-              {activeItem.ctaLabel}
+              {activeItem.linkedCategory?.name || activeItem.ctaLabel}
               <ArrowRightIcon className="h-4 w-4" />
             </Link>
           </div>

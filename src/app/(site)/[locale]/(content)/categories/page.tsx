@@ -1,3 +1,4 @@
+import { RelatedLinks } from "@/components/related-links";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -123,7 +124,7 @@ export default async function CategoriesPage({ params }: PageProps) {
               >
                 {category.imageUrl ? (
                   <StrapiImage
-                    alt={category.name}
+                    alt={category.imageUrl.alt}
                     className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                     fill
                     image={category.imageUrl}
@@ -155,6 +156,7 @@ export default async function CategoriesPage({ params }: PageProps) {
             );
           })}
         </div>
+        <RelatedLinks locale={typedLocale} group={page.relatedLinks} />
       </section>
     </div>
   );

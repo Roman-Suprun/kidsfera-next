@@ -1,3 +1,4 @@
+import { sectionSeo } from "@/lib/page-copy";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 
@@ -41,7 +42,7 @@ export async function generateMetadata(props: PageProps): Promise<Metadata> {
     path,
     pagination,
     filtered: Boolean(activeSlug),
-    seo: page.seo,
+    seo: sectionSeo(locale, "projects", page.seo),
     title: page.title,
     description: page.subtitle,
     imageUrl: projects[0]?.imageUrl?.url,
@@ -58,7 +59,7 @@ export default async function ProjectsPage(props: PageProps) {
       <div className="relative h-72 overflow-hidden bg-[var(--color-surface-strong)] md:h-96">
         {heroImage ? (
           <StrapiImage
-            alt={page.eyebrow}
+            alt={heroImage.alt}
             className="object-cover opacity-40"
             fill
             image={heroImage}

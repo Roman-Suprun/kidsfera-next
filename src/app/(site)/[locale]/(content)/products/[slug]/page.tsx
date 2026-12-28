@@ -1,3 +1,4 @@
+import { RelatedLinks } from "@/components/related-links";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -15,6 +16,7 @@ import { StrapiRichText } from "@/components/strapi-rich-text";
 import { StrapiImage } from "@/components/strapi-image";
 import { buildBreadcrumbSchema, StructuredData } from "@/components/structured-data";
 import { getLocalizedStaticParams } from "@/lib/locale-routing";
+import { productSeo } from "@/lib/product-seo";
 import { buildMetadata } from "@/lib/metadata";
 import { isLocale, type Locale, withLocale } from "@/lib/i18n";
 import {
@@ -161,7 +163,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return {};
   }
 
-  return buildMetadata(product.seo, {
+  return buildMetadata(productSeo(locale, product), {
     title: product.name,
     description: product.shortDescription,
     baseUrl: getBaseSiteUrl(),
@@ -430,6 +432,8 @@ export default async function ProductPage({ params }: PageProps) {
             </div>
           </div>
         </div>
+
+        <RelatedLinks locale={typedLocale} group={product.relatedLinks} />
 
         {relatedProducts.length ? (
           <div className="mt-16">

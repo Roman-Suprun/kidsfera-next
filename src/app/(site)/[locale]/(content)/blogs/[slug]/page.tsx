@@ -1,3 +1,4 @@
+import { RelatedLinks } from "@/components/related-links";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -269,6 +270,8 @@ export default async function BlogPostPage({ params }: PageProps) {
             </div>
           ))}
         </div>
+
+        <RelatedLinks locale={typedLocale} group={post.relatedLinks} />
 
         {hasAuthor ? (
           <div className="mt-16 flex items-start gap-5 rounded-[2rem] bg-[var(--color-panel)] p-8">

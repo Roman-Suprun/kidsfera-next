@@ -1,5 +1,7 @@
 import { cache } from "react";
 
+import { galleryAlt } from "@/lib/gallery-alt";
+
 import { defaultLocale, locales, type Locale } from "@/lib/i18n";
 
 type StrapiEnvelope<T> =
@@ -170,7 +172,7 @@ export type FooterLinkItem = {
   href?: string | null;
 };
 
-export type FooterLinkGroup = {
+export type LinkGroup = {
   title: string;
   items: FooterLinkItem[];
 };
@@ -197,11 +199,13 @@ export type SiteSettings = {
   contactPhone: string;
   contactAddress: string;
   socialLinks: SocialLink[];
-  footerLinkGroups: FooterLinkGroup[];
+  footerLinkGroups: LinkGroup[];
   footerBadges: Badge[];
 };
 
 export type HomePage = {
+  relatedLinks?: LinkGroup | null;
+  heroImageAlt?: string | null;
   seo?: Seo | null;
   heroEyebrow: string;
   heroTitleLine1: string;
@@ -244,6 +248,7 @@ export type HomePage = {
 };
 
 export type CategoriesPage = {
+  relatedLinks?: LinkGroup | null;
   seo?: Seo | null;
   eyebrow: string;
   title: string;
@@ -403,6 +408,8 @@ export type BlogCategory = {
 };
 
 export type BlogPost = {
+  relatedLinks?: LinkGroup | null;
+  coverAlt?: string | null;
   id?: number;
   documentId?: string;
   updatedAt?: string | null;
@@ -436,7 +443,24 @@ export type ProductPageLabels = {
   notFoundTitle: string;
 };
 
+export type Solution = {
+  documentId: string;
+  updatedAt?: string;
+  slug: string;
+  heading: string;
+  description: string;
+  request: string;
+  ctaLabel: string;
+  products: { slug: string }[];
+  seo?: Seo | null;
+  seoContent?: string | null;
+  relatedLinks?: LinkGroup | null;
+};
+
 export type Category = {
+  relatedLinks?: LinkGroup | null;
+  pageHeading?: string | null;
+  seoContent?: string | null;
   updatedAt?: string | null;
   id?: number;
   documentId?: string;
@@ -453,6 +477,7 @@ export type Category = {
 };
 
 export type Product = {
+  relatedLinks?: LinkGroup | null;
   id?: number;
   documentId?: string;
   updatedAt?: string | null;
@@ -542,6 +567,8 @@ export type FeedbackSummary = {
 };
 
 export type Project = {
+  pageHeading?: string | null;
+  seo?: Seo | null;
   id?: number;
   documentId?: string;
   updatedAt?: string | null;
@@ -660,7 +687,8 @@ type RawProduct = Omit<
   priceCurrency?: string | null;
 };
 
-type RawProject = Omit<Project, "imageUrl" | "gallery" | "usedProducts" | "projectType" | "categories"> & {
+type RawProject = Omit<Project, "imageUrl" | "gallery" | "usedProducts" | "projectType" | "categories" | "seo"> & {
+  seo?: RawSeo | null;
   image?: StrapiMedia | null;
   gallery?: RawImageLink[];
   usedProducts?: RawProduct[];
@@ -909,6 +937,7 @@ function buildProjectsQuery(locale: Locale, categorySlug?: string, forListing = 
   if (forListing) {
     setPopulate(query, "populate[projectType]", true);
   } else {
+    setPopulate(query, "populate[seo][populate][0]", "ogImage");
     setPopulate(query, "populate[projectType][populate][0]", "image");
     setPopulate(query, "populate[gallery][populate][0]", "image");
     setPopulate(query, "populate[usedProducts][populate][gallery][populate][0]", "image");
@@ -988,7 +1017,7 @@ function mapProduct(value: unknown): Product | null {
       : [],
     gallery: Array.isArray(product.gallery)
       ? product.gallery
-          .map((entry) => mapImageLink(entry))
+          .map((entry) => mapImageLink(entry, product.slug, product.name.trim()))
           .filter((entry): entry is ImageLink => Boolean(entry))
       : [],
     seo: mapSeo(product.seo),
@@ -1031,6 +1060,11 @@ function resolveMediaUrl(value: unknown) {
     : null;
 }
 
+function cleanAlt(value?: string | null) {
+  const alt = value?.trim();
+  return alt && !/\.(?:avif|gif|heic|jpe?g|png|svg|webp)(?:[?#].*)?$/i.test(alt) ? alt : null;
+}
+
 function resolveMediaAlt(value: unknown) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return null;
@@ -1038,7 +1072,7 @@ function resolveMediaAlt(value: unknown) {
 
   const media = value as StrapiMedia;
 
-  return media.alternativeText ?? media.name ?? null;
+  return cleanAlt(media.alternativeText);
 }
 
 function isPositiveNumber(value: unknown): value is number {
@@ -1092,7 +1126,7 @@ function resolveMediaVariants(media: StrapiMedia): MediaVariant[] {
   return variants.sort((left, right) => left.width - right.width);
 }
 
-function mapMediaImage(value: unknown, fallbackAlt = ""): MediaImage | null {
+function mapMediaImage(value: unknown, fallbackAlt = "", localizedAlt?: string | null): MediaImage | null {
   const url = resolveMediaUrl(value);
 
   if (!url) {
@@ -1104,7 +1138,7 @@ function mapMediaImage(value: unknown, fallbackAlt = ""): MediaImage | null {
 
   return {
     url,
-    alt: resolveMediaAlt(value) ?? fallbackAlt,
+    alt: cleanAlt(localizedAlt) ?? resolveMediaAlt(value) ?? fallbackAlt,
     ...(isPositiveNumber(media.width) ? { width: media.width } : {}),
     ...(isPositiveNumber(media.height) ? { height: media.height } : {}),
     ...(bytes ? { bytes } : {}),
@@ -1112,23 +1146,14 @@ function mapMediaImage(value: unknown, fallbackAlt = ""): MediaImage | null {
   };
 }
 
-function mapImageLink(value: unknown): ImageLink | null {
+function mapImageLink(value: unknown, slug: string, fallbackAlt: string): ImageLink | null {
   const image = value as RawImageLink | null;
 
   if (!image) {
     return null;
   }
 
-  const mediaImage = mapMediaImage(image.image, image.alt ?? "");
-
-  if (!mediaImage) {
-    return null;
-  }
-
-  return {
-    ...mediaImage,
-    alt: image.alt ?? mediaImage.alt,
-  };
+  return mapMediaImage(image.image, fallbackAlt, galleryAlt(slug, image.alt));
 }
 
 function mapFeaturedProduct(value: unknown): FeaturedProduct | null {
@@ -1140,7 +1165,7 @@ function mapFeaturedProduct(value: unknown): FeaturedProduct | null {
 
   return {
     ...item,
-    image: mapMediaImage(item.image, item.imageAlt ?? ""),
+    image: mapMediaImage(item.image, item.title, item.imageAlt),
     linkedCategory: mapCategory(item.linkedCategory),
   };
 }
@@ -1155,7 +1180,7 @@ function mapHomePage(value: unknown): HomePage | null {
   return {
     ...page,
     seo: mapSeo(page.seo),
-    heroImageUrl: mapMediaImage(page.heroImage, page.heroTitleLine1),
+    heroImageUrl: mapMediaImage(page.heroImage, "", page.heroImageAlt),
     featuredProducts: Array.isArray(page.featuredProducts)
       ? page.featuredProducts
           .map((entry) => mapFeaturedProduct(entry))
@@ -1172,14 +1197,16 @@ function mapProject(value: unknown): Project | null {
   }
 
   const categories = mapCategoryCollection(project.projectType);
+  const imageLabel = [project.title, project.location].filter(Boolean).join(", ");
 
   return {
     ...project,
+    seo: mapSeo(project.seo),
     categories,
     projectType: categories.map((category) => category.name).join(", "),
-    imageUrl: mapMediaImage(project.image, project.title),
+    imageUrl: mapMediaImage(project.image, imageLabel),
     gallery: (project.gallery ?? [])
-      .map((entry) => mapImageLink(entry))
+      .map((entry) => mapImageLink(entry, project.slug, imageLabel))
       .filter((entry): entry is ImageLink => Boolean(entry)),
     usedProducts: (project.usedProducts ?? [])
       .map((entry) => mapProduct(entry))
@@ -1284,19 +1311,22 @@ function mapBlogCategory(value: unknown): BlogCategory | null {
   };
 }
 
-function mapBlogPost(value: unknown): BlogPost | null {
+function mapBlogPost(value: unknown, locale: Locale): BlogPost | null {
   const post = value as RawBlogPost | null;
 
   if (!post) {
     return null;
   }
 
+  const mediaAlt = resolveMediaAlt(post.coverImage);
+  const untranslated = (locale === "uk" || locale === "ru") &&
+    mediaAlt && /^(The Science of Play|How Indoor Play Parks Became)/.test(mediaAlt);
   return {
     ...post,
     authorName: typeof post.authorName === "string" ? post.authorName.trim() : "",
     authorRole: typeof post.authorRole === "string" ? post.authorRole.trim() : "",
     seo: mapSeo(post.seo),
-    coverImage: mapMediaImage(post.coverImage, post.title),
+    coverImage: mapMediaImage(post.coverImage, post.title, cleanAlt(post.coverAlt) ?? (untranslated ? post.title : null)),
     bodySections: Array.isArray(post.bodySections) ? post.bodySections : [],
     category: Array.isArray(post.category)
       ? mapBlogCategory(post.category[0])
@@ -1317,7 +1347,7 @@ function mapTeamMember(value: unknown): TeamMember | null {
   };
 }
 
-function mapAboutPage(value: unknown): AboutPage | null {
+function mapAboutPage(value: unknown, locale: Locale): AboutPage | null {
   const page = value as RawAboutPage | null;
 
   if (!page) {
@@ -1327,11 +1357,15 @@ function mapAboutPage(value: unknown): AboutPage | null {
   return {
     ...page,
     seo: mapSeo(page.seo),
-    heroImage: mapMediaImage(page.heroImage, page.heroEyebrow),
+    heroImage: mapMediaImage(page.heroImage,
+      locale === "uk" ? "Виробництво дитячих лабіринтів Kidsfera" :
+      locale === "ru" ? "Производство детских лабиринтов Kidsfera" : page.heroEyebrow),
     heroStats: Array.isArray(page.heroStats) ? page.heroStats : [],
     milestones: Array.isArray(page.milestones) ? page.milestones : [],
     values: Array.isArray(page.values) ? page.values : [],
-    factoryImage: mapMediaImage(page.factoryImage, page.factoryTitle),
+    factoryImage: mapMediaImage(page.factoryImage,
+      locale === "uk" ? "Виготовлення ігрового обладнання в цеху Kidsfera" :
+      locale === "ru" ? "Изготовление игрового оборудования в цехе Kidsfera" : page.factoryTitle),
     factoryStats: Array.isArray(page.factoryStats) ? page.factoryStats : [],
     showTeamSection: typeof page.showTeamSection === "boolean" ? page.showTeamSection : true,
     teamMembers: Array.isArray(page.teamMembers)
@@ -1461,6 +1495,7 @@ export async function getFreshSiteSettings(locale: Locale) {
 
 export const getHomePage = cache(async (locale: Locale) => {
   const query = baseQuery(locale);
+  setPopulate(query, "populate[relatedLinks][populate][items]", true);
   setPopulate(query, "populate[heroImage]", true);
   setPopulate(query, "populate[seo][populate][0]", "ogImage");
   setPopulate(query, "populate[stats][populate][0]", false);
@@ -1499,7 +1534,7 @@ export const getAboutPage = cache(async (locale: Locale) => {
     query,
   );
 
-  return mapAboutPage(normalizeSingle<RawAboutPage>(payload));
+  return mapAboutPage(normalizeSingle<RawAboutPage>(payload), locale);
 });
 
 export const getBlogPage = cache(async (locale: Locale) => {
@@ -1556,6 +1591,7 @@ export const getGdprPage = cache(async (locale: Locale) => {
 
 export const getCategoriesPage = cache(async (locale: Locale) => {
   const query = baseQuery(locale);
+  setPopulate(query, "populate[relatedLinks][populate][items]", true);
   setPopulate(query, "populate[seo][populate][0]", "ogImage");
 
   const payload = await strapiFetch<StrapiEnvelope<RawCategoriesPage | null>>(
@@ -1603,6 +1639,7 @@ export const getProductPageLabels = cache(async (locale: Locale) => {
 
 export const getCategories = cache(async (locale: Locale) => {
   const query = sortCollection(baseQuery(locale));
+  setPopulate(query, "populate[relatedLinks][populate][items]", true);
   setPopulate(query, "populate[image]", true);
   setPopulate(query, "populate[seo][populate][0]", "ogImage");
   const entries = await fetchCollection<RawCategory>("/api/categories", query);
@@ -1633,7 +1670,7 @@ export const getProductPage = cache(async (locale: Locale, page: number, categor
 export const getBlogPostPage = cache(async (locale: Locale, page: number, categorySlug?: string) => {
   const query = buildBlogPostsQuery(locale, categorySlug, true);
   const { items, pagination } = await fetchCollectionPage<RawBlogPost>("/api/blog-posts", query, page);
-  return { posts: items.map((item) => mapBlogPost(item)!), pagination };
+  return { posts: items.map((item) => mapBlogPost(item, locale)!), pagination };
 });
 
 export const getProjectPage = cache(async (locale: Locale, page: number, categorySlug?: string) => {
@@ -1671,7 +1708,7 @@ export async function getFreshProducts(locale: Locale) {
 
 async function fetchBlogPosts(locale: Locale, options?: StrapiFetchOptions) {
   const entries = await fetchCollection<RawBlogPost>("/api/blog-posts", buildBlogPostsQuery(locale), options);
-  return entries.map((entry) => mapBlogPost(entry)!);
+  return entries.map((entry) => mapBlogPost(entry, locale)!);
 }
 
 export const getBlogPosts = cache(async (locale: Locale) => fetchBlogPosts(locale));
@@ -1699,6 +1736,7 @@ export async function getProjectBySlug(locale: Locale, slug: string) {
 
 export async function getBlogPostBySlug(locale: Locale, slug: string) {
   const query = baseQuery(locale);
+  setPopulate(query, "populate[relatedLinks][populate][items]", true);
   setPopulate(query, "populate[coverImage]", true);
   setPopulate(query, "populate[seo][populate][0]", "ogImage");
   setPopulate(query, "populate[category]", true);
@@ -1708,7 +1746,7 @@ export async function getBlogPostBySlug(locale: Locale, slug: string) {
   const payload = await strapiFetch<StrapiEnvelope<RawBlogPost[]>>("/api/blog-posts", query);
   const [post] = normalizeCollection<RawBlogPost>(payload);
 
-  return mapBlogPost(post);
+  return mapBlogPost(post, locale);
 }
 
 export const getTestimonials = cache(async (locale: Locale) => {
@@ -1773,6 +1811,7 @@ export async function getProjectFeedback(documentId: string | undefined) {
 
 export async function getProductBySlug(locale: Locale, slug: string) {
   const query = baseQuery(locale);
+  setPopulate(query, "populate[relatedLinks][populate][items]", true);
   setPopulate(query, "populate[gallery][populate][0]", "image");
   setPopulate(query, "populate[seo][populate][0]", "ogImage");
   setPopulate(query, "populate[category][populate][0]", "image");
@@ -1821,3 +1860,35 @@ export function isPreviewDeployment() {
 export function getBaseSiteUrl() {
   return getSiteOrigin();
 }
+
+type ProjectLink = Pick<Project, "slug" | "documentId"> & {
+  seo?: Pick<Seo, "noIndex" | "canonicalPath"> | null;
+};
+
+export const getProjectLinks = cache(async (locale: Locale) => {
+  const query = baseQuery(locale);
+  query.set("fields[0]", "slug");
+  query.set("populate[seo][fields][0]", "noIndex");
+  query.set("populate[seo][fields][1]", "canonicalPath");
+  query.set("sort[0]", "slug:asc");
+  return fetchCollection<ProjectLink>("/api/projects", query);
+});
+
+type RawSolution = Omit<Solution, "seo" | "products"> & {
+  seo?: RawSeo | null;
+  products?: { slug: string }[] | null;
+};
+
+export const getSolutions = cache(async (locale: Locale): Promise<Solution[]> => {
+  const query = baseQuery(locale);
+  query.set("sort[0]", "slug:asc");
+  query.set("populate[products][fields][0]", "slug");
+  setPopulate(query, "populate[seo][populate][0]", "ogImage");
+  setPopulate(query, "populate[relatedLinks][populate][items]", true);
+  const items = await fetchCollection<RawSolution>("/api/solutions", query);
+  return items.map((item) => ({
+    ...item,
+    products: item.products ?? [],
+    seo: mapSeo(item.seo),
+  }));
+});

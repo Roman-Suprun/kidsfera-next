@@ -1,11 +1,13 @@
 import type { MetadataRoute } from "next";
 import { type Locale, withLocale } from "@/lib/i18n";
 import { getEnabledLocales, getPreferredLocale } from "@/lib/locale-routing";
+import { isIndexablePage } from "@/lib/metadata";
 import {
   getBlogPosts,
   getCategories,
   getProducts,
   getProjects,
+  getSolutions,
 } from "@/lib/strapi";
 
 type SitemapChangeFrequency = MetadataRoute.Sitemap[number]["changeFrequency"];
@@ -119,15 +121,26 @@ function toSitemapEntries(
   }));
 }
 
-async function getDynamicEntriesForLocale(locale: Locale): Promise<SitemapEntrySeed[]> {
-  const [categories, products, projects, blogPosts] = await Promise.all([
+async function getDynamicEntriesForLocale(locale: Locale, origin: string): Promise<SitemapEntrySeed[]> {
+  const [categories, products, projects, blogPosts, solutions] = await Promise.all([
     getCategories(locale),
     getProducts(locale),
     getProjects(locale),
     getBlogPosts(locale),
+    getSolutions(locale),
   ]);
 
   return [
+    ...toSitemapEntries(
+      "solution",
+      "/solutions",
+      locale,
+      solutions.filter((solution) =>
+        isIndexablePage(solution.seo, withLocale(locale, `/solutions/${solution.slug}`), origin),
+      ),
+      "weekly",
+      0.8,
+    ),
     ...toSitemapEntries(
       "category",
       "/categories",
@@ -137,7 +150,16 @@ async function getDynamicEntriesForLocale(locale: Locale): Promise<SitemapEntryS
       0.9,
     ),
     ...toSitemapEntries("product", "/products", locale, products, "weekly", 0.7),
-    ...toSitemapEntries("project", "/projects", locale, projects, "monthly", 0.7),
+    ...toSitemapEntries(
+      "project",
+      "/projects",
+      locale,
+      projects.filter((project) =>
+        isIndexablePage(project.seo, withLocale(locale, `/projects/${project.slug}`), origin),
+      ),
+      "monthly",
+      0.7,
+    ),
     ...toSitemapEntries("blog", "/blogs", locale, blogPosts, "monthly", 0.6),
   ];
 }
@@ -154,7 +176,7 @@ export async function getSitemapEntries(origin: string): Promise<SitemapEntry[]>
     })),
   );
   const dynamicEntries = (
-    await Promise.all(enabledLocales.map((locale) => getDynamicEntriesForLocale(locale)))
+    await Promise.all(enabledLocales.map((locale) => getDynamicEntriesForLocale(locale, origin)))
   ).flat();
   const groupedEntries = new Map<string, SitemapEntrySeed[]>();
 
