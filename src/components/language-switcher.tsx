@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 import {
+  localeCookie,
   localeFlags,
   localeLabels,
   stripLocaleFromPath,
@@ -72,7 +73,10 @@ export function LanguageSwitcher({ locale, visibleLocales = [] }: Props) {
                 href={href}
                 hrefLang={item}
                 lang={item}
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  document.cookie = `${localeCookie}=${item}; Path=/; Max-Age=31536000; SameSite=Lax`;
+                  setOpen(false);
+                }}
                 className="flex items-center gap-3 px-4 py-2.5 text-sm text-[var(--color-muted-foreground)] transition-colors hover:bg-[var(--color-panel)] hover:text-[var(--color-foreground)]"
               >
                 <span className="text-base">{localeFlags[item]}</span>

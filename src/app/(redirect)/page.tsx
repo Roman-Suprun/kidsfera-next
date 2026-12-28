@@ -1,20 +1,11 @@
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { getLocaleFromHeader } from "@/lib/i18n";
-import {
-  getFreshEnabledLocales,
-  getPreferredLocale,
-} from "@/lib/locale-routing";
+import { getFreshEnabledLocales } from "@/lib/locale-routing";
+import { getRequestLocale } from "./request-locale";
 
 export default async function IndexPage() {
-  const headerStore = await headers();
   const enabledLocales = await getFreshEnabledLocales();
-  const locale = getLocaleFromHeader(
-    headerStore.get("accept-language"),
-    enabledLocales,
-    getPreferredLocale(enabledLocales),
-  );
+  const locale = await getRequestLocale(enabledLocales);
 
   redirect(`/${locale}`);
 }
